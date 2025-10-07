@@ -1,0 +1,495 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Carbon Tracker - Dashboard</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  </head>
+  <body>
+    <main class="container">
+      <header class="header">
+        <h1>Your Carbon Dashboard</h1>
+        <div>
+          <span id="user-email"></span>
+          <a href="/history" class="ghost">History</a>
+          <button id="log-activity" class="ghost">＋ Log Activity</button>
+          <button id="logout-btn">Logout</button>
+        </div>
+      </header>
+      <section class="summary">
+        <div class="stat">
+          <div class="stat-label">This Month</div>
+          <div class="stat-value" id="stat-month-total">0 kg</div>
+          <div class="stat-sub" id="stat-month-change"></div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Daily Average (30d)</div>
+          <div class="stat-value" id="stat-daily-avg">0 kg</div>
+          <div class="stat-sub">CO₂e per day</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Trees to Offset</div>
+          <div class="stat-value" id="stat-trees">0</div>
+          <div class="stat-sub">Estimated this month</div>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Add carbon entry</h2>
+        <form id="entry-form">
+          <label>Category<br /><input type="text" name="category" placeholder="e.g. Transport" required /></label>
+          <label>Amount (kg CO₂e)<br /><input type="number" step="0.01" name="amount_kg" required /></label>
+          <button type="submit">Add</button>
+        </form>
+        <p id="entry-error" class="error"></p>
+      </section>
+      <section class="grid-2">
+        <div class="card">
+          <h2>Carbon Footprint Trend</h2>
+          <p class="muted">Daily CO₂ emissions over the past 30 days</p>
+          <canvas id="trendChart" height="120"></canvas>
+        </div>
+        <div class="card">
+          <h2>Emissions by Category</h2>
+          <p class="muted">Breakdown of your carbon footprint this month</p>
+          <div class="row">
+            <canvas id="categoryChart" width="260" height="260"></canvas>
+            <div id="categoryList" class="legend"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Recent Activities</h2>
+        <div id="activities"></div>
+      </section>
+    </main>
+    <div id="modal" class="modal hidden" aria-hidden="true">
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <h3>Log Car Travel</h3>
+          <button id="modal-close" class="icon">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="weekly-summary">
+            <h4>This Week's Summary</h4>
+            <div class="summary-stats">
+              <div class="stat-item">
+                <span class="stat-label">Total Distance</span>
+                <span class="stat-value" id="weekly-distance">0 km</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-label">Total CO₂</span>
+                <span class="stat-value" id="weekly-carbon">0.0 kg</span>
+              </div>
+            </div>
+          </div>
+          
+          <form id="activity-form">
+            <div class="transport-modes">
+              <h4>Transport Modes Used Today</h4>
+              <div class="mode-grid">
+                <label class="mode-option">
+                  <input type="checkbox" name="transport_modes" value="bicycle" />
+                  <div class="mode-card">
+                    <div class="mode-icon">🚴</div>
+                    <div class="mode-name">Bicycle</div>
+                    <div class="mode-co2">0 kg CO₂/km</div>
+                  </div>
+                </label>
+                <label class="mode-option">
+                  <input type="checkbox" name="transport_modes" value="bus" />
+                  <div class="mode-card">
+                    <div class="mode-icon">🚌</div>
+                    <div class="mode-name">Bus</div>
+                    <div class="mode-co2">0.1 kg CO₂/km</div>
+                  </div>
+                </label>
+                <label class="mode-option">
+                  <input type="checkbox" name="transport_modes" value="train" />
+                  <div class="mode-card">
+                    <div class="mode-icon">🚆</div>
+                    <div class="mode-name">Train</div>
+                    <div class="mode-co2">0.05 kg CO₂/km</div>
+                  </div>
+                </label>
+                <label class="mode-option">
+                  <input type="checkbox" name="transport_modes" value="car" />
+                  <div class="mode-card">
+                    <div class="mode-icon">🚗</div>
+                    <div class="mode-name">Car</div>
+                    <div class="mode-co2">0.2 kg CO₂/km</div>
+                  </div>
+                </label>
+                <label class="mode-option">
+                  <input type="checkbox" name="transport_modes" value="walk" />
+                  <div class="mode-card">
+                    <div class="mode-icon">🚶</div>
+                    <div class="mode-name">Walk</div>
+                    <div class="mode-co2">0 kg CO₂/km</div>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <div id="distance-inputs" class="distance-inputs hidden">
+              <h4>Distances for Selected Modes</h4>
+              <div id="distance-fields"></div>
+            </div>
+
+            <label>Notes (optional)
+              <input type="text" name="notes" placeholder="e.g. Work commute, grocery shopping" />
+            </label>
+            
+            <div class="carbon-preview">
+              <span>Total Estimated CO₂: <strong id="carbon-preview">0.0 kg</strong></span>
+            </div>
+            
+            <div class="modal-actions">
+              <a href="/history" class="ghost">History</a>
+              <button type="button" class="ghost" id="modal-cancel">Cancel</button>
+              <button type="submit">Log Travel</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        const fmtKg = (n) => `${n.toFixed(1)} kg`;
+        const byDateDesc = (a, b) => new Date(b.created_at) - new Date(a.created_at);
+
+        async function fetchJSON(url, options) {
+          const res = await fetch(url, options);
+          if (!res.ok) throw new Error(await res.text());
+          return await res.json();
+        }
+
+        async function init() {
+          const me = await fetchJSON('/api/me');
+          if (!me.user) {
+            location.href = '/login.html';
+            return;
+          }
+          document.getElementById('user-email').textContent = me.user.email;
+
+          await loadEntries();
+        }
+
+        async function loadEntries() {
+          const { entries } = await fetchJSON('/api/entries');
+          entries.sort(byDateDesc);
+
+          renderActivities(entries);
+          renderStats(entries);
+          renderCharts(entries);
+        }
+
+        function renderActivities(entries) {
+          const container = document.getElementById('activities');
+          container.innerHTML = '';
+          const recent = entries.slice(0, 5);
+          for (const e of recent) {
+            const date = new Date(e.created_at);
+            const row = document.createElement('div');
+            row.className = 'activity';
+            row.innerHTML = `
+              <div class="activity-left">
+                <div class="activity-title">${e.category}</div>
+                <div class="activity-sub">${date.toLocaleDateString()} ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+              </div>
+              <div class="activity-right">${Number(e.amount_kg).toFixed(1)} kg CO₂</div>
+            `;
+            container.appendChild(row);
+          }
+        }
+
+        function renderStats(entries) {
+          const now = new Date();
+          const y = now.getFullYear();
+          const m = now.getMonth();
+          const startOfMonth = new Date(y, m, 1);
+          const startOfPrev = new Date(y, m - 1, 1);
+          const endOfPrev = new Date(y, m, 0, 23, 59, 59, 999);
+
+          const inRange = (d, start, end) => d >= start && d <= end;
+
+          const monthTotal = entries
+            .filter(e => inRange(new Date(e.created_at), startOfMonth, now))
+            .reduce((s, e) => s + Number(e.amount_kg), 0);
+
+          const prevMonthTotal = entries
+            .filter(e => inRange(new Date(e.created_at), startOfPrev, endOfPrev))
+            .reduce((s, e) => s + Number(e.amount_kg), 0);
+
+          const last30 = entries.filter(e => (now - new Date(e.created_at)) <= 30 * 24 * 60 * 60 * 1000);
+          const dailyAvg = last30.length
+            ? last30.reduce((s, e) => s + Number(e.amount_kg), 0) / 30
+            : 0;
+
+          const kgPerTreePerMonth = 21.77; // ~1 tree offsets ~0.8 kg/day
+          const trees = monthTotal / kgPerTreePerMonth;
+
+          document.getElementById('stat-month-total').textContent = fmtKg(monthTotal);
+          const diff = monthTotal - prevMonthTotal;
+          const pct = prevMonthTotal > 0 ? Math.abs(diff) / prevMonthTotal * 100 : 0;
+          const trendText = prevMonthTotal === 0 ? '' : `${diff <= 0 ? '↓' : '↑'} ${pct.toFixed(1)}% ${diff <= 0 ? 'decrease' : 'increase'} vs last month`;
+          document.getElementById('stat-month-change').textContent = trendText;
+          document.getElementById('stat-daily-avg').textContent = fmtKg(dailyAvg);
+          document.getElementById('stat-trees').textContent = trees.toFixed(1);
+        }
+
+        function groupByCategory(entries, monthOnly = true) {
+          const now = new Date();
+          const y = now.getFullYear();
+          const m = now.getMonth();
+          const startOfMonth = new Date(y, m, 1);
+          const filtered = monthOnly ? entries.filter(e => new Date(e.created_at) >= startOfMonth) : entries;
+          const map = new Map();
+          for (const e of filtered) {
+            const k = e.category;
+            map.set(k, (map.get(k) || 0) + Number(e.amount_kg));
+          }
+          return [...map.entries()].sort((a,b)=>b[1]-a[1]);
+        }
+
+        let trendChart, categoryChart;
+        function renderCharts(entries) {
+          const now = new Date();
+          const days = [...Array(30)].map((_,i)=>{
+            const d = new Date(now.getFullYear(), now.getMonth(), now.getDate()-29+i);
+            return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+          });
+          const perDay = days.map(d => 0);
+          for (const e of entries) {
+            const ed = new Date(e.created_at);
+            const day = new Date(ed.getFullYear(), ed.getMonth(), ed.getDate());
+            const idx = days.findIndex(d => d.getTime() === day.getTime());
+            if (idx >= 0) perDay[idx] += Number(e.amount_kg);
+          }
+          const labels = days.map(d => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
+          if (trendChart) trendChart.destroy();
+          trendChart = new Chart(document.getElementById('trendChart'), {
+            type: 'line',
+            data: { labels, datasets: [{ data: perDay, borderColor: '#111', backgroundColor: 'rgba(17,17,17,0.08)', fill: true, tension: 0.35 }] },
+            options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+          });
+
+          const grouped = groupByCategory(entries);
+          const catLabels = grouped.map(([k]) => k);
+          const catValues = grouped.map(([,v]) => Number(v.toFixed(1)));
+          const colors = ['#111','#444','#777','#aaa','#ccc','#e5e5e5'];
+          if (categoryChart) categoryChart.destroy();
+          categoryChart = new Chart(document.getElementById('categoryChart'), {
+            type: 'doughnut',
+            data: { labels: catLabels, datasets: [{ data: catValues, backgroundColor: colors.slice(0, catLabels.length) }] },
+            options: { plugins: { legend: { display: false } }, cutout: '60%' }
+          });
+
+          const legend = document.getElementById('categoryList');
+          legend.innerHTML = '';
+          grouped.forEach(([name, value], i) => {
+            const row = document.createElement('div');
+            row.className = 'legend-row';
+            row.innerHTML = `<span class="swatch" style="background:${colors[i%colors.length]}"></span>${name}<span class="grow"></span><strong>${value.toFixed(1)} kg</strong>`;
+            legend.appendChild(row);
+          });
+        }
+
+        document.getElementById('entry-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const payload = Object.fromEntries(fd.entries());
+          try {
+            await fetchJSON('/api/entries', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            e.target.reset();
+            await loadEntries();
+          } catch (err) {
+            document.getElementById('entry-error').textContent = 'Failed to add entry';
+          }
+        });
+
+        document.getElementById('logout-btn').addEventListener('click', async () => {
+          await fetch('/api/logout', { method: 'POST' });
+          location.href = '/login.html';
+        });
+
+        // Log Activity modal logic
+        const modal = document.getElementById('modal');
+        const openBtn = document.getElementById('log-activity');
+        const closeBtn = document.getElementById('modal-close');
+        const cancelBtn = document.getElementById('modal-cancel');
+        const formActivity = document.getElementById('activity-form');
+        const carbonPreview = document.getElementById('carbon-preview');
+        const weeklyDistance = document.getElementById('weekly-distance');
+        const weeklyCarbon = document.getElementById('weekly-carbon');
+        const distanceInputs = document.getElementById('distance-inputs');
+        const distanceFields = document.getElementById('distance-fields');
+
+        const transportFactors = {
+          bicycle: 0,
+          walk: 0,
+          bus: 0.1,
+          train: 0.05,
+          car: 0.2
+        };
+
+        const transportIcons = {
+          bicycle: '🚴',
+          walk: '🚶',
+          bus: '🚌',
+          train: '🚆',
+          car: '🚗'
+        };
+
+        function setHidden(h) { 
+          modal.classList.toggle('hidden', h); 
+          modal.setAttribute('aria-hidden', h ? 'true' : 'false'); 
+        }
+
+        function updateWeeklySummary(entries) {
+          const now = new Date();
+          const startOfWeek = new Date(now);
+          startOfWeek.setDate(now.getDate() - now.getDay()); // Start of current week (Sunday)
+          startOfWeek.setHours(0, 0, 0, 0);
+          
+          const weeklyEntries = entries.filter(e => {
+            const entryDate = new Date(e.created_at);
+            return entryDate >= startOfWeek && e.category.includes('Transport');
+          });
+          
+          const totalDistance = weeklyEntries.reduce((sum, entry) => {
+            // Extract distance from category if it contains distance info
+            const match = entry.category.match(/(\d+(?:\.\d+)?)\s*km/i);
+            return sum + (match ? parseFloat(match[1]) : 0);
+          }, 0);
+          
+          const totalCarbon = weeklyEntries.reduce((sum, entry) => sum + Number(entry.amount_kg), 0);
+          
+          weeklyDistance.textContent = `${totalDistance.toFixed(1)} km`;
+          weeklyCarbon.textContent = `${totalCarbon.toFixed(1)} kg`;
+        }
+
+        function updateDistanceInputs() {
+          const selectedModes = Array.from(formActivity.transport_modes)
+            .filter(cb => cb.checked)
+            .map(cb => cb.value);
+          
+          if (selectedModes.length === 0) {
+            distanceInputs.classList.add('hidden');
+            updateCarbonPreview();
+            return;
+          }
+          
+          distanceInputs.classList.remove('hidden');
+          distanceFields.innerHTML = '';
+          
+          selectedModes.forEach(mode => {
+            const div = document.createElement('div');
+            div.className = 'distance-field';
+            div.innerHTML = `
+              <label>
+                ${transportIcons[mode]} ${mode.charAt(0).toUpperCase() + mode.slice(1)} Distance (km)
+                <input type="number" name="distance_${mode}" step="0.1" min="0" placeholder="0.0" />
+              </label>
+            `;
+            distanceFields.appendChild(div);
+          });
+          
+          // Add event listeners to new inputs
+          distanceFields.querySelectorAll('input[type="number"]').forEach(input => {
+            input.addEventListener('input', updateCarbonPreview);
+          });
+        }
+
+        function updateCarbonPreview() {
+          const selectedModes = Array.from(formActivity.transport_modes)
+            .filter(cb => cb.checked)
+            .map(cb => cb.value);
+          
+          let totalCarbon = 0;
+          selectedModes.forEach(mode => {
+            const input = formActivity.querySelector(`input[name="distance_${mode}"]`);
+            if (input) {
+              const distance = parseFloat(input.value) || 0;
+              const factor = transportFactors[mode];
+              totalCarbon += distance * factor;
+            }
+          });
+          
+          carbonPreview.textContent = `${totalCarbon.toFixed(1)} kg`;
+        }
+
+        openBtn.addEventListener('click', async () => {
+          setHidden(false);
+          // Load current entries to show weekly summary
+          const { entries } = await fetchJSON('/api/entries');
+          updateWeeklySummary(entries);
+        });
+
+        closeBtn.addEventListener('click', () => setHidden(true));
+        cancelBtn.addEventListener('click', () => setHidden(true));
+        modal.addEventListener('click', (e) => { if (e.target === modal) setHidden(true); });
+
+        // Transport mode checkboxes
+        formActivity.transport_modes.forEach(cb => {
+          cb.addEventListener('change', updateDistanceInputs);
+        });
+
+        formActivity.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const selectedModes = Array.from(formActivity.transport_modes)
+            .filter(cb => cb.checked)
+            .map(cb => cb.value);
+          
+          if (selectedModes.length === 0) return;
+          
+          const notes = formActivity.notes.value;
+          let totalDistance = 0;
+          let totalCarbon = 0;
+          const modeDetails = [];
+          
+          selectedModes.forEach(mode => {
+            const input = formActivity.querySelector(`input[name="distance_${mode}"]`);
+            if (input) {
+              const distance = parseFloat(input.value) || 0;
+              if (distance > 0) {
+                totalDistance += distance;
+                const factor = transportFactors[mode];
+                const carbon = distance * factor;
+                totalCarbon += carbon;
+                modeDetails.push(`${distance}km ${mode}`);
+              }
+            }
+          });
+          
+          if (totalDistance === 0) return;
+          
+          const category = `Transport - ${modeDetails.join(', ')}${notes ? ` - ${notes}` : ''}`;
+          
+          await fetchJSON('/api/entries', {
+            method: 'POST', 
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ category, amount_kg: totalCarbon })
+          });
+          
+          setHidden(true);
+          formActivity.reset();
+          updateDistanceInputs();
+          updateCarbonPreview();
+          await loadEntries();
+        });
+
+        init();
+      })();
+    </script>
+  </body>
+  </html>
+
+
+

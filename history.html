@@ -1,0 +1,129 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sustrack - History</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="header">
+        <h1>Activity History</h1>
+        <div>
+          <span id="user-email"></span>
+          <a href="/dashboard" class="button">Dashboard</a>
+          <button id="logout-btn">Logout</button>
+        </div>
+      </header>
+      
+      <section class="card">
+        <h2>All Activities</h2>
+        <div class="table-container">
+          <table id="history-table">
+            <thead>
+              <tr>
+                <th>Date & Time</th>
+                <th>Activity</th>
+                <th>CO₂ (kg)</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div id="no-activities" class="empty-state hidden">
+          <p>No activities logged yet. <a href="/dashboard">Start tracking your carbon footprint!</a></p>
+        </div>
+      </section>
+    </main>
+    
+    <script>
+      (function () {
+        async function fetchJSON(url, options) {
+          const res = await fetch(url, options);
+          if (!res.ok) throw new Error(await res.text());
+          return await res.json();
+        }
+
+        async function init() {
+          const me = await fetchJSON('/api/me');
+          if (!me.user) {
+            location.href = '/login.html';
+            return;
+          }
+          document.getElementById('user-email').textContent = me.user.email;
+          await loadHistory();
+        }
+
+        async function loadHistory() {
+          const { entries } = await fetchJSON('/api/entries');
+          renderHistory(entries);
+        }
+
+        function renderHistory(entries) {
+          const tbody = document.querySelector('#history-table tbody');
+          const emptyState = document.getElementById('no-activities');
+          
+          if (entries.length === 0) {
+            tbody.innerHTML = '';
+            emptyState.classList.remove('hidden');
+            return;
+          }
+          
+          emptyState.classList.add('hidden');
+          tbody.innerHTML = '';
+          
+          // Sort by date (newest first)
+          entries.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+          
+          entries.forEach(entry => {
+            const row = document.createElement('tr');
+            const date = new Date(entry.created_at);
+            const dateStr = date.toLocaleDateString();
+            const timeStr = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            
+            row.innerHTML = `
+              <td>
+                <div class="date-time">
+                  <div class="date">${dateStr}</div>
+                  <div class="time">${timeStr}</div>
+                </div>
+              </td>
+              <td>
+                <div class="activity-info">
+                  <div class="activity-name">${entry.category}</div>
+                </div>
+              </td>
+              <td>
+                <div class="carbon-amount">${Number(entry.amount_kg).toFixed(1)} kg</div>
+              </td>
+              <td>
+                <button class="delete-btn" data-id="${entry.id}">Delete</button>
+              </td>
+            `;
+            tbody.appendChild(row);
+          });
+          
+          // Add delete functionality
+          tbody.addEventListener('click', async (e) => {
+            if (e.target.classList.contains('delete-btn')) {
+              const id = e.target.getAttribute('data-id');
+              if (confirm('Are you sure you want to delete this activity?')) {
+                await fetch(`/api/entries/${id}`, { method: 'DELETE' });
+                await loadHistory();
+              }
+            }
+          });
+        }
+
+        document.getElementById('logout-btn').addEventListener('click', async () => {
+          await fetch('/api/logout', { method: 'POST' });
+          location.href = '/login.html';
+        });
+
+        init();
+      })();
+    </script>
+  </body>
+</html>

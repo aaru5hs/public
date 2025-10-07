@@ -1,0 +1,44 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sustrack - Login / Signup</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="container">
+      <h1>Sustrack</h1>
+      <section class="card">
+        <h2>Login</h2>
+        <form method="post" action="/login">
+          <label>Email<br /><input type="email" name="email" required /></label>
+          <label>Password<br /><input type="password" name="password" required /></label>
+          <button type="submit">Login</button>
+        </form>
+        <p class="error">${new URLSearchParams(window.location.search).get('loginError') || ''}</p>
+      </section>
+      <section class="card">
+        <h2>Signup</h2>
+        <form method="post" action="/signup">
+          <label>Email<br /><input type="email" name="email" required /></label>
+          <label>Password<br /><input type="password" name="password" required minlength="6" /></label>
+          <button type="submit">Create account</button>
+        </form>
+        <p class="error">${new URLSearchParams(window.location.search).get('signupError') || ''}</p>
+      </section>
+    </main>
+    <script>
+      // Simple client-side display of error query params without external JS
+      (function () {
+        const params = new URLSearchParams(location.search);
+        const loginError = params.get('loginError');
+        const signupError = params.get('signupError');
+        if (loginError) document.querySelectorAll('.error')[0].textContent = loginError;
+        if (signupError) document.querySelectorAll('.error')[1].textContent = signupError;
+      })();
+    </script>
+  </body>
+  </html>
+
+
