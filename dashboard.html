@@ -7,12 +7,16 @@
     <link rel="stylesheet" href="/styles.css" />
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   </head>
-  <body>
+  <body class="dashboard">
     <main class="container">
       <header class="header">
-        <h1>Your Carbon Dashboard</h1>
+        <div class="header-title">
+          <h1>Sustrack</h1>
+          <p class="header-subtitle">Your Carbon Dashboard</p>
+        </div>
         <div>
           <span id="user-email"></span>
+          <button id="profile-btn" class="ghost">👤 My Profile</button>
           <a href="/history" class="ghost">History</a>
           <button id="log-activity" class="ghost">＋ Log Activity</button>
           <button id="logout-btn">Logout</button>
@@ -155,30 +159,98 @@
         </div>
       </div>
     </div>
+    
+    <!-- Profile Modal -->
+    <div id="profile-modal" class="modal hidden" aria-hidden="true">
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <h3>My Profile</h3>
+          <button id="profile-close" class="icon">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="profile-info">
+            <div class="profile-field">
+              <label>Name</label>
+              <div class="profile-value">Aarush Sharma</div>
+            </div>
+            <div class="profile-field">
+              <label>Email</label>
+              <div class="profile-value" id="profile-email">sharma.aarush@gmail.com</div>
+            </div>
+            <div class="profile-field">
+              <label>Postcode</label>
+              <div class="profile-value">NW9 9HD</div>
+            </div>
+            <div class="profile-field">
+              <label>Member Since</label>
+              <div class="profile-value" id="member-since">Loading...</div>
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="ghost" id="profile-cancel">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    
     <script>
       (function () {
         const fmtKg = (n) => `${n.toFixed(1)} kg`;
         const byDateDesc = (a, b) => new Date(b.created_at) - new Date(a.created_at);
 
-        async function fetchJSON(url, options) {
-          const res = await fetch(url, options);
-          if (!res.ok) throw new Error(await res.text());
-          return await res.json();
+        // localStorage-based functions
+        function getCurrentUser() {
+          const user = localStorage.getItem('sustrack_user');
+          return user ? JSON.parse(user) : null;
+        }
+
+        function saveUser(user) {
+          localStorage.setItem('sustrack_user', JSON.stringify(user));
+        }
+
+        function getEntries() {
+          const entries = localStorage.getItem('sustrack_entries');
+          return entries ? JSON.parse(entries) : [];
+        }
+
+        function saveEntries(entries) {
+          localStorage.setItem('sustrack_entries', JSON.stringify(entries));
+        }
+
+        function addEntry(entry) {
+          const entries = getEntries();
+          entries.push(entry);
+          saveEntries(entries);
+        }
+
+        function deleteEntry(id) {
+          const entries = getEntries();
+          const filtered = entries.filter(e => e.id !== id);
+          saveEntries(filtered);
         }
 
         async function init() {
-          const me = await fetchJSON('/api/me');
-          if (!me.user) {
+          const user = getCurrentUser();
+          if (!user) {
             location.href = '/login.html';
             return;
           }
-          document.getElementById('user-email').textContent = me.user.email;
+          document.getElementById('user-email').textContent = user.email;
+          document.getElementById('profile-email').textContent = user.email;
+          
+          // Set member since date
+          const memberSince = new Date(user.created_at || new Date()).toLocaleDateString('en-GB', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric'
+          });
+          document.getElementById('member-since').textContent = memberSince;
 
           await loadEntries();
         }
 
         async function loadEntries() {
-          const { entries } = await fetchJSON('/api/entries');
+          const entries = getEntries();
           entries.sort(byDateDesc);
 
           renderActivities(entries);
@@ -224,12 +296,11 @@
             .reduce((s, e) => s + Number(e.amount_kg), 0);
 
           const last30 = entries.filter(e => (now - new Date(e.created_at)) <= 30 * 24 * 60 * 60 * 1000);
-          const dailyAvg = last30.length
-            ? last30.reduce((s, e) => s + Number(e.amount_kg), 0) / 30
-            : 0;
+          const totalLast30 = last30.reduce((s, e) => s + Number(e.amount_kg), 0);
+          const dailyAvg = totalLast30 / 30;
 
-          const kgPerTreePerMonth = 21.77; // ~1 tree offsets ~0.8 kg/day
-          const trees = monthTotal / kgPerTreePerMonth;
+          // 1 tree for every 10kg CO₂
+          const trees = monthTotal / 10;
 
           document.getElementById('stat-month-total').textContent = fmtKg(monthTotal);
           const diff = monthTotal - prevMonthTotal;
@@ -238,6 +309,9 @@
           document.getElementById('stat-month-change').textContent = trendText;
           document.getElementById('stat-daily-avg').textContent = fmtKg(dailyAvg);
           document.getElementById('stat-trees').textContent = trees.toFixed(1);
+          
+          // Debug logging
+          console.log('Stats updated:', { monthTotal, dailyAvg, trees, entriesCount: entries.length });
         }
 
         function groupByCategory(entries, monthOnly = true) {
@@ -302,11 +376,14 @@
           const fd = new FormData(e.target);
           const payload = Object.fromEntries(fd.entries());
           try {
-            await fetchJSON('/api/entries', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload)
-            });
+            const entry = {
+              id: 'entry_' + Date.now(),
+              user_id: getCurrentUser().id,
+              category: payload.category,
+              amount_kg: Number(payload.amount_kg),
+              created_at: new Date().toISOString()
+            };
+            addEntry(entry);
             e.target.reset();
             await loadEntries();
           } catch (err) {
@@ -315,9 +392,25 @@
         });
 
         document.getElementById('logout-btn').addEventListener('click', async () => {
-          await fetch('/api/logout', { method: 'POST' });
+          localStorage.removeItem('sustrack_user');
           location.href = '/login.html';
         });
+
+        // Profile modal logic
+        const profileModal = document.getElementById('profile-modal');
+        const profileBtn = document.getElementById('profile-btn');
+        const profileClose = document.getElementById('profile-close');
+        const profileCancel = document.getElementById('profile-cancel');
+
+        function setProfileHidden(h) { 
+          profileModal.classList.toggle('hidden', h); 
+          profileModal.setAttribute('aria-hidden', h ? 'true' : 'false'); 
+        }
+
+        profileBtn.addEventListener('click', () => setProfileHidden(false));
+        profileClose.addEventListener('click', () => setProfileHidden(true));
+        profileCancel.addEventListener('click', () => setProfileHidden(true));
+        profileModal.addEventListener('click', (e) => { if (e.target === profileModal) setProfileHidden(true); });
 
         // Log Activity modal logic
         const modal = document.getElementById('modal');
@@ -443,11 +536,18 @@
 
         formActivity.addEventListener('submit', async (e) => {
           e.preventDefault();
+          console.log('Form submitted!');
+          
           const selectedModes = Array.from(formActivity.transport_modes)
             .filter(cb => cb.checked)
             .map(cb => cb.value);
           
-          if (selectedModes.length === 0) return;
+          console.log('Selected modes:', selectedModes);
+          
+          if (selectedModes.length === 0) {
+            alert('Please select at least one transport mode');
+            return;
+          }
           
           const notes = formActivity.notes.value;
           let totalDistance = 0;
@@ -458,6 +558,7 @@
             const input = formActivity.querySelector(`input[name="distance_${mode}"]`);
             if (input) {
               const distance = parseFloat(input.value) || 0;
+              console.log(`${mode}: ${distance}km`);
               if (distance > 0) {
                 totalDistance += distance;
                 const factor = transportFactors[mode];
@@ -468,21 +569,36 @@
             }
           });
           
-          if (totalDistance === 0) return;
+          console.log('Total distance:', totalDistance, 'Total carbon:', totalCarbon);
+          
+          if (totalDistance === 0) {
+            alert('Please enter distances for your selected transport modes');
+            return;
+          }
           
           const category = `Transport - ${modeDetails.join(', ')}${notes ? ` - ${notes}` : ''}`;
+          console.log('Saving entry:', { category, amount_kg: totalCarbon });
           
-          await fetchJSON('/api/entries', {
-            method: 'POST', 
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ category, amount_kg: totalCarbon })
-          });
-          
-          setHidden(true);
-          formActivity.reset();
-          updateDistanceInputs();
-          updateCarbonPreview();
-          await loadEntries();
+          try {
+            const entry = {
+              id: 'entry_' + Date.now(),
+              user_id: getCurrentUser().id,
+              category: category,
+              amount_kg: totalCarbon,
+              created_at: new Date().toISOString()
+            };
+            addEntry(entry);
+            
+            console.log('Entry saved successfully!');
+            setHidden(true);
+            formActivity.reset();
+            updateDistanceInputs();
+            updateCarbonPreview();
+            await loadEntries(); // This will refresh stats and charts
+          } catch (error) {
+            console.error('Error saving entry:', error);
+            alert('Failed to save entry. Please try again.');
+          }
         });
 
         init();

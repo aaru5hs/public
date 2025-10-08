@@ -11,31 +11,85 @@
       <h1>Sustrack</h1>
       <section class="card">
         <h2>Login</h2>
-        <form method="post" action="/login">
+        <form id="login-form">
           <label>Email<br /><input type="email" name="email" required /></label>
           <label>Password<br /><input type="password" name="password" required /></label>
           <button type="submit">Login</button>
         </form>
-        <p class="error">${new URLSearchParams(window.location.search).get('loginError') || ''}</p>
+        <p class="error" id="login-error"></p>
       </section>
       <section class="card">
         <h2>Signup</h2>
-        <form method="post" action="/signup">
+        <form id="signup-form">
           <label>Email<br /><input type="email" name="email" required /></label>
           <label>Password<br /><input type="password" name="password" required minlength="6" /></label>
           <button type="submit">Create account</button>
         </form>
-        <p class="error">${new URLSearchParams(window.location.search).get('signupError') || ''}</p>
+        <p class="error" id="signup-error"></p>
       </section>
     </main>
     <script>
-      // Simple client-side display of error query params without external JS
+      // localStorage-based authentication
       (function () {
+        // Check if already logged in
+        const user = localStorage.getItem('sustrack_user');
+        if (user) {
+          location.href = '/dashboard.html';
+          return;
+        }
+
+        // Simple password check (for demo purposes)
+        function checkCredentials(email, password) {
+          return email === 'sharma.aarush@gmail.com' && password === 'RksSonu0';
+        }
+
+        // Login form
+        document.getElementById('login-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const formData = new FormData(e.target);
+          const email = formData.get('email');
+          const password = formData.get('password');
+          
+          if (checkCredentials(email, password)) {
+            const user = {
+              id: 'user_' + Date.now(),
+              email: email,
+              created_at: new Date().toISOString()
+            };
+            localStorage.setItem('sustrack_user', JSON.stringify(user));
+            location.href = '/dashboard.html';
+          } else {
+            document.getElementById('login-error').textContent = 'Invalid credentials';
+          }
+        });
+
+        // Signup form
+        document.getElementById('signup-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const formData = new FormData(e.target);
+          const email = formData.get('email');
+          const password = formData.get('password');
+          
+          if (password.length < 6) {
+            document.getElementById('signup-error').textContent = 'Password must be at least 6 characters';
+            return;
+          }
+          
+          const user = {
+            id: 'user_' + Date.now(),
+            email: email,
+            created_at: new Date().toISOString()
+          };
+          localStorage.setItem('sustrack_user', JSON.stringify(user));
+          location.href = '/dashboard.html';
+        });
+
+        // Display any URL error params
         const params = new URLSearchParams(location.search);
         const loginError = params.get('loginError');
         const signupError = params.get('signupError');
-        if (loginError) document.querySelectorAll('.error')[0].textContent = loginError;
-        if (signupError) document.querySelectorAll('.error')[1].textContent = signupError;
+        if (loginError) document.getElementById('login-error').textContent = loginError;
+        if (signupError) document.getElementById('signup-error').textContent = signupError;
       })();
     </script>
   </body>
