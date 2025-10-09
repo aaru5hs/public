@@ -1,0 +1,159 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sustrack - Backend Demo</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="container">
+      <h1>Sustrack - Backend Integration Demo</h1>
+      
+      <section class="card">
+        <h2>Backend Status</h2>
+        <div id="backend-status">
+          <p>Checking backend connection...</p>
+        </div>
+        <button id="test-backend" class="button">Test Backend Connection</button>
+      </section>
+      
+      <section class="card">
+        <h2>Data Source Toggle</h2>
+        <p>Choose your data storage method:</p>
+        <div class="toggle-options">
+          <label>
+            <input type="radio" name="data-source" value="localStorage" checked />
+            <span>Local Storage (Frontend Only)</span>
+          </label>
+          <label>
+            <input type="radio" name="data-source" value="backend" />
+            <span>Backend Database (Full Stack)</span>
+          </label>
+        </div>
+        <button id="apply-mode" class="button">Apply Mode</button>
+      </section>
+      
+      <section class="card">
+        <h2>Backend API Endpoints</h2>
+        <div class="api-demo">
+          <h3>Available Endpoints:</h3>
+          <ul>
+            <li><code>GET /api/health</code> - Backend status</li>
+            <li><code>POST /api/auth/login</code> - User authentication</li>
+            <li><code>GET /api/auth/me</code> - Current user</li>
+            <li><code>GET /api/entries</code> - Get carbon entries</li>
+            <li><code>POST /api/entries</code> - Create carbon entry</li>
+            <li><code>DELETE /api/entries/:id</code> - Delete carbon entry</li>
+          </ul>
+        </div>
+      </section>
+      
+      <section class="card">
+        <h2>Database Operations</h2>
+        <div class="db-demo">
+          <button id="test-login" class="button">Test Login</button>
+          <button id="test-entries" class="button">Test Entries</button>
+          <button id="test-create" class="button">Create Test Entry</button>
+          <div id="db-results"></div>
+        </div>
+      </section>
+      
+      <div class="navigation">
+        <a href="/login.html" class="button">Go to App</a>
+        <a href="/dashboard.html" class="button">Dashboard</a>
+      </div>
+    </main>
+    
+    <script>
+      (function() {
+        const BACKEND_URL = 'http://localhost:3001';
+        
+        // Check backend status
+        async function checkBackendStatus() {
+          try {
+            const response = await fetch(`${BACKEND_URL}/api/health`);
+            const data = await response.json();
+            document.getElementById('backend-status').innerHTML = 
+              `<p style="color: green;">✅ Backend Connected: ${data.status}</p>`;
+            return true;
+          } catch (error) {
+            document.getElementById('backend-status').innerHTML = 
+              `<p style="color: red;">❌ Backend Offline: ${error.message}</p>`;
+            return false;
+          }
+        }
+        
+        // Test backend connection
+        document.getElementById('test-backend').addEventListener('click', checkBackendStatus);
+        
+        // Apply data source mode
+        document.getElementById('apply-mode').addEventListener('click', () => {
+          const selectedMode = document.querySelector('input[name="data-source"]:checked').value;
+          localStorage.setItem('sustrack_data_mode', selectedMode);
+          alert(`Data mode set to: ${selectedMode}`);
+        });
+        
+        // Test login
+        document.getElementById('test-login').addEventListener('click', async () => {
+          try {
+            const response = await fetch(`${BACKEND_URL}/api/auth/login`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({
+                email: 'sharma.aarush@gmail.com',
+                password: 'RksSonu0'
+              })
+            });
+            const data = await response.json();
+            document.getElementById('db-results').innerHTML = 
+              `<p>Login Result: ${JSON.stringify(data, null, 2)}</p>`;
+          } catch (error) {
+            document.getElementById('db-results').innerHTML = 
+              `<p>Login Error: ${error.message}</p>`;
+          }
+        });
+        
+        // Test entries
+        document.getElementById('test-entries').addEventListener('click', async () => {
+          try {
+            const response = await fetch(`${BACKEND_URL}/api/entries`, {
+              credentials: 'include'
+            });
+            const data = await response.json();
+            document.getElementById('db-results').innerHTML = 
+              `<p>Entries: ${JSON.stringify(data, null, 2)}</p>`;
+          } catch (error) {
+            document.getElementById('db-results').innerHTML = 
+              `<p>Entries Error: ${error.message}</p>`;
+          }
+        });
+        
+        // Test create entry
+        document.getElementById('test-create').addEventListener('click', async () => {
+          try {
+            const response = await fetch(`${BACKEND_URL}/api/entries`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({
+                category: 'Test Entry from Frontend',
+                amount_kg: 5.5
+              })
+            });
+            const data = await response.json();
+            document.getElementById('db-results').innerHTML = 
+              `<p>Create Result: ${JSON.stringify(data, null, 2)}</p>`;
+          } catch (error) {
+            document.getElementById('db-results').innerHTML = 
+              `<p>Create Error: ${error.message}</p>`;
+          }
+        });
+        
+        // Initialize
+        checkBackendStatus();
+      })();
+    </script>
+  </body>
+</html>
